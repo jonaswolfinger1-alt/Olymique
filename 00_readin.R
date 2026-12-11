@@ -4,12 +4,11 @@ olympics <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/t
 olympics <- olympics |> filter(season == "Summer")
 
 desciptives <- olympics %>%
-  select(sex, age, height, weight) %>%
-  group_by(sex) %>%
+  select(sex, age, height, weight, medal) %>%
+  group_by(sex, medal) %>%
   summarize(
     across(age:weight,
-           list(mean = ~mean(.x, na.rm = TRUE), sd = ~sd(.x, na.rm = TRUE)),
+           list(n = ~n(), mean = ~mean(.x, na.rm = TRUE), sd = ~sd(.x, na.rm = TRUE), min =~min(.x, na.rm = TRUE), max=~max(.x, na.rm = TRUE)),
            .names = "{col}_{fn}")
   ) %>%
   ungroup()
-
