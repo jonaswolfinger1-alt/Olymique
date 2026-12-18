@@ -1,38 +1,51 @@
 library(tidyverse)
 library(janitor)
 library(data.table)
+library(broom)
+library(stargazer)
 
-olympics <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-08-06/olympics.csv')
+cafe <- read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-09-08/cafe.csv")
 
-olympics <- olympics |> filter(season == "Summer")
+cafe <- cafe |> 
+  mutate(across(
+    everything(),
+    ~ifelse (.x == TRUE, cur_column(), as.character(.x))))
 
-olympics <- olympics %>%
-  mutate(medal = replace_na(medal, "NoMedal"))
-olympics$medal <- factor(olympics$medal, levels = c("Gold", "Silver", "Bronze", "NoMedal"))
+cafe <- cafe %>% mutate(urban = na_if(as.character(urban), "FALSE"))
+cafe <- cafe %>% mutate(suburban = na_if(as.character(suburban), "FALSE"))
+cafe <- cafe %>% mutate(rural = na_if(as.character(rural), "FALSE"))
 
-olympics$medal_num <- olympics$medal |> recode(
-                        "Gold" = 1,
-                        "Silver" = 2,
-                        "Bronze" = 3,
-                        "NoMedal" = 4
-)
+cafe <- cafe |> 
+  mutate(condition =
+    coalesce(urban, suburban, rural)
+  )
 
-olympics <- olympics[!is.na(olympics$age), ]
+cafe <- cafe |>
+  mutate(across(c(hourly_wage_gbp, price_gbp), as.numeric))
 
-desciptives <- olympics %>%
-  select(sex, age, height, weight, medal) %>%
-  group_by(sex, medal) %>%
+
+desciptives <- cafe |> 
+  select(condition, hourly_wage_gbp, price_gbp) |> 
+  group_by(condition) |> 
   summarize(
-    across(age:weight,
-           list(n = ~n(), mean = ~mean(.x, na.rm = TRUE), sd = ~sd(.x, na.rm = TRUE), min =~min(.x, na.rm = TRUE), max=~max(.x, na.rm = TRUE)),
+    across(hourly_wage_gbp:price_gbp,
+           list(n = ~sum(!is.na(.x)), mean = ~mean(.x, na.rm = TRUE), sd = ~sd(.x, na.rm = TRUE), min =~min(.x, na.rm = TRUE), max=~max(.x, na.rm = TRUE)),
            .names = "{col}_{fn}")
-  ) %>%
+  ) |> 
   ungroup()
 
+##correlation
+nums <- cafe %>% select(hourly_wage_gbp, price_gbp)
+cor(nums, use = "pairwise.complete.obs", method = "pearson")
 
-olympics %>%
-  tabyl(medal) %>%
-  adorn_pct_formatting(digits = 1)
+#scatter
+plot(nums$hourly_wage_gbp, nums$price_gbp,
+     main = "Lohn vs. Preis",
+     xlab = "Lohn gbp",
+     ylab = "Preis gbp",
+     col = "darkblue",
+     pch = 19)
+
 
 
 ##barplot
@@ -48,14 +61,14 @@ barplot(
    col = c("darkorange", "purple", "cyan4", "blue"),
    cex.names = 0.9
 )
-##scatter
-plot(nums$age, nums$medal_num,
-     main = "Bill vs. Flipper Length",
-     xlab = "Bill Length (mm)",
-     ylab = "Flipper Length (mm)",
-     col = "darkblue",
-     pch = 19)
 
-##correlation
-# nums <- olympics %>% select(age, medal_num)
-# cor(nums, use = "pairwise.complete.obs", method = "kendall")
+
+
+
+aov_medal <- aov(age ~ medal, data = olympics)
+model1 <- summary(aov_medal)
+model1_posthoc <- tidy(TukeyHSD(aov_medal))
+
+aov_medal_sex <- aov(age ~ medal*sex, data = olympics)
+model2 <- summary(aov_medal_sex)
+model2_posthoc <- tidy(TukeyHSD(aov_medal_sex))
