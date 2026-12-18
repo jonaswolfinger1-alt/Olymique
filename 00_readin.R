@@ -47,6 +47,14 @@ plot(nums$hourly_wage_gbp, nums$price_gbp,
      pch = 19)
 
 
+ggplot(data = cafe,
+       aes(x = hourly_wage_gbp,
+           y = price_gbp,
+           group = condition)) +
+  geom_point(aes(color = condition)) +
+  geom_smooth( formula = y~log(x), se = FALSE)
+
+
 
 ##barplot
 medal_counts <- olympics %>% 
